@@ -6,6 +6,7 @@ import { useState } from "react";
 import { CURRENCIES } from "@/lib/constants";
 import type { Client } from "@/lib/types";
 import { Modal } from "./Modal";
+import { Avatar, Chip, Icon, Toolbar } from "./admin";
 import { Empty, PageHeader } from "./ui";
 
 export async function send(url: string, method: string, body?: unknown) {
@@ -23,16 +24,17 @@ export async function send(url: string, method: string, body?: unknown) {
 const slugPreview = (s: string) =>
   s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
 
-export function ClientsManager({ initial }: { initial: Client[] }) {
+export function ClientsManager({ initial, people }: { initial: Client[]; people: Record<string, { edit: number; view: number }> }) {
   const router = useRouter();
   const [clients, setClients] = useState(initial);
   const [editing, setEditing] = useState<Client | "new" | null>(null);
   const [deleting, setDeleting] = useState<Client | null>(null);
-  const [showArchived, setShowArchived] = useState(false);
+  const [tab, setTab] = useState<"Active" | "Archived">("Active");
+  const [q, setQ] = useState("");
 
   async function reload() {
     setClients((await send("/api/clients", "GET")).clients);
-    router.refresh(); // update the sidebar's client list
+    router.refresh(); // update the sidebar's client list and people counts
   }
 
   async function setStatus(c: Client, status: Client["status"]) {
@@ -49,8 +51,13 @@ export function ClientsManager({ initial }: { initial: Client[] }) {
     }
   }
 
-  const shown = clients.filter((c) => showArchived || c.status === "Active");
-  const archivedCount = clients.filter((c) => c.status === "Archived").length;
+  const count = { Active: clients.filter((c) => c.status === "Active").length, Archived: clients.filter((c) => c.status === "Archived").length };
+  const needle = q.trim().toLowerCase();
+  const shown = clients.filter(
+    (c) =>
+      c.status === tab &&
+      (!needle || [c.name, c.slug, c.shopName, c.marketplace, c.contactName, c.contactEmail].some((v) => v.toLowerCase().includes(needle))),
+  );
 
   return (
     <>
@@ -59,65 +66,101 @@ export function ClientsManager({ initial }: { initial: Client[] }) {
         subtitle="Every client has its own orders, expenses, settings and reports. Nothing is shared between clients."
         actions={<button className="btn-primary" onClick={() => setEditing("new")}>+ New client</button>}
       />
-      {archivedCount > 0 && (
-        <label className="mb-3 inline-flex items-center gap-2 text-sm text-muted">
-          <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
-          Show {archivedCount} archived client{archivedCount === 1 ? "" : "s"}
+
+      <Toolbar>
+        <div className="inline-flex rounded-lg bg-canvas p-1 text-sm" role="tablist" aria-label="Client status">
+          {(["Active", "Archived"] as const).map((t) => (
+            <button
+              key={t}
+              role="tab"
+              aria-selected={tab === t}
+              className={`rounded-md px-3 py-1.5 font-medium transition ${tab === t ? "bg-white text-navy shadow-sm" : "text-muted hover:text-navy"}`}
+              onClick={() => setTab(t)}
+            >
+              {t} <span className="num ml-1 text-xs text-muted">{count[t]}</span>
+            </button>
+          ))}
+        </div>
+        <label className="relative block sm:w-72">
+          <span className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-muted"><Icon name="search" /></span>
+          <input className="field pl-9" placeholder="Search name, shop, contact..." value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search clients" />
         </label>
-      )}
-      {!shown.length ? (
-        <Empty>No clients yet. Create one to start tracking its orders.</Empty>
+      </Toolbar>
+
+      {!clients.length ? (
+        <div className="rounded-xl border border-dashed border-line bg-white px-6 py-14 text-center">
+          <span className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-xl bg-accent-soft text-accent"><Icon name="store" className="h-6 w-6" /></span>
+          <p className="font-semibold text-navy">No clients yet</p>
+          <p className="mt-1 text-sm text-muted">Create a client for each TikTok Shop you manage.</p>
+          <button className="btn-primary mt-4" onClick={() => setEditing("new")}>+ New client</button>
+        </div>
+      ) : !shown.length ? (
+        <Empty>{needle ? "No clients match your search." : tab === "Archived" ? "No archived clients." : "No active clients."}</Empty>
       ) : (
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Client</th>
-                <th>Web address</th>
-                <th>TikTok Shop</th>
-                <th>Marketplace</th>
-                <th>Contact</th>
-                <th>Status</th>
-                <th><span className="sr-only">Actions</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((c) => (
-                <tr key={c.id} className={c.status === "Archived" ? "text-muted" : ""}>
-                  <td><Link href={`/c/${c.slug}`} className="font-medium text-accent hover:underline">{c.name}</Link></td>
-                  <td className="font-mono text-xs">/c/{c.slug}</td>
-                  <td>{c.shopName || <span className="text-muted">-</span>}</td>
-                  <td>{c.marketplace || <span className="text-muted">-</span>}</td>
-                  <td className="text-sm">
-                    {c.contactName || c.contactEmail ? (
+        <ul className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+          {shown.map((c) => {
+            const p = people[c.id] ?? { edit: 0, view: 0 };
+            const archived = c.status === "Archived";
+            return (
+              <li key={c.id} className={`flex flex-col rounded-xl border bg-white shadow-[0_1px_2px_rgba(31,42,68,0.04)] transition hover:shadow-md ${archived ? "border-dashed border-line" : "border-line"}`}>
+                <div className="flex items-start gap-3 p-4">
+                  <Avatar name={c.name} id={c.id} size="lg" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <Link href={`/c/${c.slug}`} className={`truncate text-base font-semibold hover:underline ${archived ? "text-muted" : "text-navy"}`}>{c.name}</Link>
+                      <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${archived ? "bg-canvas text-muted" : "bg-pos-soft text-pos"}`}>
+                        <Icon name={archived ? "pause" : "check"} className="h-3 w-3" />
+                        {c.status}
+                      </span>
+                    </div>
+                    <p className="truncate font-mono text-xs text-muted">/c/{c.slug}</p>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {c.marketplace && <Chip tone="accent">{c.marketplace}</Chip>}
+                      {c.shopName && <Chip>{c.shopName}</Chip>}
+                    </div>
+                  </div>
+                </div>
+                <dl className="grid grid-cols-2 gap-3 border-t border-line/70 px-4 py-3 text-sm">
+                  <div className="min-w-0">
+                    <dt className="text-xs text-muted">Contact</dt>
+                    <dd className="truncate text-ink">{c.contactName || c.contactEmail || <span className="text-muted">Not set</span>}</dd>
+                    {c.contactName && c.contactEmail && <dd className="truncate text-xs text-muted">{c.contactEmail}</dd>}
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted">People with access</dt>
+                    <dd className="flex items-center gap-1.5 text-ink">
+                      <Icon name="users" className="h-3.5 w-3.5 text-muted" />
+                      {p.edit + p.view === 0 ? (
+                        <span className="text-muted">Admins only</span>
+                      ) : (
+                        <span className="num">
+                          {p.edit + p.view}
+                          <span className="text-xs text-muted"> · {p.edit} edit, {p.view} view</span>
+                        </span>
+                      )}
+                    </dd>
+                  </div>
+                </dl>
+                {c.notes && <p className="line-clamp-2 border-t border-line/70 px-4 py-2 text-xs text-muted">{c.notes}</p>}
+                <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-line/70 bg-canvas/50 px-4 py-2.5">
+                  <Link href={`/c/${c.slug}`} className="btn-secondary px-2.5 py-1 text-xs">Open</Link>
+                  <button className="btn-secondary px-2.5 py-1 text-xs" onClick={() => setEditing(c)}>Edit</button>
+                  <Link href={`/c/${c.slug}/settings`} className="btn-secondary px-2.5 py-1 text-xs">Settings &amp; people</Link>
+                  <span className="ml-auto flex gap-2">
+                    {archived ? (
                       <>
-                        {c.contactName}
-                        {c.contactEmail && <span className="block text-xs text-muted">{c.contactEmail}</span>}
-                      </>
-                    ) : (
-                      <span className="text-muted">-</span>
-                    )}
-                  </td>
-                  <td>
-                    <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${c.status === "Active" ? "bg-pos-soft text-pos" : "bg-canvas text-muted"}`}>{c.status}</span>
-                  </td>
-                  <td className="whitespace-nowrap text-right">
-                    <button className="mr-3 text-xs font-medium text-accent hover:underline" onClick={() => setEditing(c)}>Edit</button>
-                    <Link href={`/c/${c.slug}/settings`} className="mr-3 text-xs font-medium text-accent hover:underline">Settings &amp; people</Link>
-                    {c.status === "Active" ? (
-                      <button className="text-xs font-medium text-warn hover:underline" onClick={() => setStatus(c, "Archived")}>Archive</button>
-                    ) : (
-                      <>
-                        <button className="mr-3 text-xs font-medium text-accent hover:underline" onClick={() => setStatus(c, "Active")}>Unarchive</button>
+                        <button className="text-xs font-medium text-accent hover:underline" onClick={() => setStatus(c, "Active")}>Unarchive</button>
                         <button className="text-xs font-medium text-neg hover:underline" onClick={() => setDeleting(c)}>Delete</button>
                       </>
+                    ) : (
+                      <button className="text-xs font-medium text-warn hover:underline" onClick={() => setStatus(c, "Archived")}>Archive</button>
                     )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                  </span>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       )}
 
       {editing && (

@@ -5,6 +5,7 @@ import { ACCESS_LABELS, CLIENT_ACCESS, MIN_PASSWORD_LENGTH, type ClientAccess } 
 import type { ClientPerson, PublicUser } from "@/lib/types";
 import { send } from "./ClientsManager";
 import { Modal } from "./Modal";
+import { Avatar, Icon } from "./admin";
 import { Credentials, generatePassword } from "./people";
 import { Card } from "./ui";
 
@@ -61,17 +62,24 @@ export function ClientPeople({ clientId, clientName }: { clientId: string; clien
         {people === null ? (
           <p className="px-4 py-3 text-sm text-muted">Loading...</p>
         ) : !people.length ? (
-          <p className="px-4 py-3 text-sm text-muted">Nobody except agency admins can see this client yet.</p>
+          <div className="px-4 py-8 text-center">
+            <span className="mx-auto mb-2 grid h-10 w-10 place-items-center rounded-xl bg-accent-soft text-accent"><Icon name="users" className="h-5 w-5" /></span>
+            <p className="text-sm font-medium text-navy">Only agency admins can see this client</p>
+            <p className="mt-1 text-xs text-muted">Add a team member to work on it, or the client themselves with view-only access.</p>
+          </div>
         ) : (
           <ul>
             {people.map((p) => (
               <li key={p.userId} className="flex flex-wrap items-center justify-between gap-3 border-b border-line/70 px-4 py-2.5 last:border-0">
-                <span className="min-w-0">
+                <span className="flex min-w-0 items-center gap-3">
+                  <Avatar name={p.name} id={p.userId} round />
+                  <span className="min-w-0">
                   <span className="block truncate text-sm font-medium text-navy">
                     {p.name}
                     {!p.active && <span className="ml-2 rounded-full bg-neg-soft px-2 py-0.5 text-xs font-medium text-neg">Deactivated</span>}
                   </span>
                   <span className="block truncate text-xs text-muted">{p.email}</span>
+                  </span>
                 </span>
                 <span className="flex items-center gap-3">
                   <select className="field w-auto py-1 text-sm" value={p.access} onChange={(e) => change(p, e.target.value as ClientAccess)} aria-label={`Access for ${p.name}`}>

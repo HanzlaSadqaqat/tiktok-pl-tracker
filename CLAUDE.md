@@ -36,6 +36,8 @@ Next.js 16 (App Router, Turbopack) · React 19 · TypeScript 5 strict · Tailwin
 - **`server-only`** throws outside a React server build; Vitest aliases it to `src/test/empty.ts`.
 - Root layout doesn't re-render on client navigation; call `router.refresh()` after changing clients so the sidebar list updates.
 - Windows: renaming folders under `src/app` can fail with "Permission denied" while the editor/dev server watches them; copy then delete instead.
+- Windows: if every test file fails with "Vitest failed to find the runner", the shell's drive letter is lowercase (`d:\`). Run from `D:\tiktok-pl-tracker` (uppercase) and it passes.
+- Hot reload keeps old Mongoose models in memory; `models.ts` deletes and recompiles them in development. Never go back to plain `mongoose.models[name] ?? mongoose.model(...)`.
 
 ## Commands
 

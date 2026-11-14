@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ACCESS_LABELS, CLIENT_ACCESS, MIN_PASSWORD_LENGTH, ROLES, ROLE_LABELS, type ClientAccess, type Role } from "@/lib/constants";
+import { agoTime } from "@/lib/format";
 import type { Client, MembershipRef, PublicUser } from "@/lib/types";
 import { send } from "./ClientsManager";
 import { Modal } from "./Modal";
 import { Credentials, generatePassword } from "./people";
+import { Avatar, Chip, Icon, StatTile, Toolbar } from "./admin";
 import { Empty, PageHeader } from "./ui";
 
 const ROLE_HELP: Record<Role, string> = {
@@ -27,6 +29,8 @@ export function UsersClient({ meId, clients }: { meId: string; clients: Client[]
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<PublicUser | "new" | null>(null);
   const [resetting, setResetting] = useState<PublicUser | null>(null);
+  const [q, setQ] = useState("");
+  const [filter, setFilter] = useState<"all" | Role | "inactive">("all");
   const clientName = useMemo(() => new Map(clients.map((c) => [c.id, c])), [clients]);
 
   const load = useCallback(async () => {
@@ -66,6 +70,28 @@ export function UsersClient({ meId, clients }: { meId: string; clients: Client[]
     }
   }
 
+  const stats = {
+    all: users.length,
+    admin: users.filter((u) => u.role === "admin").length,
+    member: users.filter((u) => u.role === "member").length,
+    inactive: users.filter((u) => !u.active).length,
+    noClients: users.filter((u) => u.role === "member" && u.active && !u.memberships.length).length,
+  };
+  const needle = q.trim().toLowerCase();
+  const shown = users.filter(
+    (u) =>
+      (filter === "all" || (filter === "inactive" ? !u.active : u.role === filter)) &&
+      (!needle ||
+        [u.name, u.email].some((v) => v.toLowerCase().includes(needle)) ||
+        u.memberships.some((m) => clientName.get(m.clientId)?.name.toLowerCase().includes(needle))),
+  );
+  const FILTERS: { key: typeof filter; label: string; n: number }[] = [
+    { key: "all", label: "All", n: stats.all },
+    { key: "admin", label: "Agency admins", n: stats.admin },
+    { key: "member", label: "Members", n: stats.member },
+    { key: "inactive", label: "Deactivated", n: stats.inactive },
+  ];
+
   return (
     <>
       <PageHeader
@@ -74,28 +100,51 @@ export function UsersClient({ meId, clients }: { meId: string; clients: Client[]
         actions={<button className="btn-primary" onClick={() => setEditing("new")}>+ Add user</button>}
       />
 
-      <div className="mb-5 grid gap-3 sm:grid-cols-2">
-        {ROLES.map((r) => (
-          <div key={r} className="rounded-lg border border-line bg-white p-3">
-            <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${ROLE_BADGE[r]}`}>{ROLE_LABELS[r]}</span>
-            <p className="mt-2 text-xs text-muted">{ROLE_HELP[r]}</p>
-          </div>
-        ))}
+      <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <StatTile label="People" value={stats.all} icon="users" tone="accent" hint={`${stats.all - stats.inactive} can sign in`} />
+        <StatTile label="Agency admins" value={stats.admin} icon="shield" hint={ROLE_HELP.admin} />
+        <StatTile label="Members" value={stats.member} icon="store" hint="Team members and client users" />
+        <StatTile
+          label="Members without clients"
+          value={stats.noClients}
+          icon="alert"
+          tone={stats.noClients ? "warn" : "default"}
+          hint={stats.noClients ? "They can sign in but see nothing yet" : "Everyone has at least one client"}
+        />
       </div>
+
+      <Toolbar>
+        <div className="flex flex-wrap gap-1 rounded-lg bg-canvas p-1 text-sm" role="tablist" aria-label="Filter users">
+          {FILTERS.map((f) => (
+            <button
+              key={f.key}
+              role="tab"
+              aria-selected={filter === f.key}
+              className={`rounded-md px-3 py-1.5 font-medium transition ${filter === f.key ? "bg-white text-navy shadow-sm" : "text-muted hover:text-navy"}`}
+              onClick={() => setFilter(f.key)}
+            >
+              {f.label} <span className="num ml-1 text-xs text-muted">{f.n}</span>
+            </button>
+          ))}
+        </div>
+        <label className="relative block sm:w-72">
+          <span className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-muted"><Icon name="search" /></span>
+          <input className="field pl-9" placeholder="Search name, email or client..." value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search users" />
+        </label>
+      </Toolbar>
 
       {error && <p className="mb-4 rounded-md bg-neg-soft px-3 py-2 text-sm text-neg">{error}</p>}
 
       {loading && !users.length ? (
         <Empty>Loading users...</Empty>
-      ) : !users.length ? (
-        <Empty>No users yet.</Empty>
+      ) : !shown.length ? (
+        <Empty>{users.length ? "No users match." : "No users yet."}</Empty>
       ) : (
         <div className="table-wrap">
           <table className="data-table">
             <thead>
               <tr>
-                <th>Name</th>
-                <th>Email</th>
+                <th>Person</th>
                 <th>Role</th>
                 <th>Clients</th>
                 <th>Status</th>
@@ -104,56 +153,74 @@ export function UsersClient({ meId, clients }: { meId: string; clients: Client[]
               </tr>
             </thead>
             <tbody>
-              {users.map((u) => {
+              {shown.map((u) => {
                 const self = u.id === meId;
+                const visible = u.memberships.slice(0, 3);
                 return (
-                  <tr key={u.id} className={u.active ? "" : "text-muted"}>
-                    <td className="font-medium text-navy">
-                      {u.name}
-                      {self && <span className="ml-2 text-xs font-normal text-muted">(you)</span>}
-                    </td>
-                    <td>{u.email}</td>
+                  <tr key={u.id} className={u.active ? "" : "opacity-70"}>
                     <td>
-                      <span className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${ROLE_BADGE[u.role]}`}>{ROLE_LABELS[u.role]}</span>
+                      <span className="flex items-center gap-3">
+                        <Avatar name={u.name} id={u.id} round />
+                        <span className="min-w-0">
+                          <span className="block font-medium text-navy">
+                            {u.name}
+                            {self && <span className="ml-1.5 rounded bg-canvas px-1.5 py-0.5 text-[11px] font-medium text-muted">You</span>}
+                          </span>
+                          <span className="block text-xs text-muted">{u.email}</span>
+                        </span>
+                      </span>
                     </td>
-                    <td className="max-w-80 text-sm">
+                    <td>
+                      <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${ROLE_BADGE[u.role]}`}>
+                        {u.role === "admin" && <Icon name="shield" className="h-3 w-3" />}
+                        {ROLE_LABELS[u.role]}
+                      </span>
+                    </td>
+                    <td className="max-w-96 whitespace-normal">
                       {u.role === "admin" ? (
-                        <span className="text-muted">All clients</span>
+                        <span className="text-sm text-muted">All clients</span>
                       ) : !u.memberships.length ? (
-                        <span className="text-warn">No clients</span>
+                        <span className="inline-flex items-center gap-1 text-sm font-medium text-warn"><Icon name="alert" className="h-3.5 w-3.5" />No clients yet</span>
                       ) : (
-                        <ul className="space-y-0.5">
-                          {u.memberships.map((m) => {
+                        <span className="flex flex-wrap gap-1">
+                          {visible.map((m) => {
                             const c = clientName.get(m.clientId);
                             return (
-                              <li key={m.clientId} className="truncate">
+                              <Chip key={m.clientId} tone={m.access === "edit" ? "accent" : "default"}>
                                 {c?.name ?? "Unknown client"}
-                                <span className="text-xs text-muted"> · {ACCESS_LABELS[m.access]}{c?.status === "Archived" ? " · archived" : ""}</span>
-                              </li>
+                                <span className="font-normal opacity-75">· {m.access === "edit" ? "edit" : "view"}</span>
+                                {c?.status === "Archived" && <span className="font-normal opacity-75">· archived</span>}
+                              </Chip>
                             );
                           })}
-                        </ul>
+                          {u.memberships.length > visible.length && <Chip>+{u.memberships.length - visible.length} more</Chip>}
+                        </span>
                       )}
                     </td>
                     <td>
-                      <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${u.active ? "bg-pos-soft text-pos" : "bg-neg-soft text-neg"}`}>
+                      <span className="inline-flex items-center gap-1.5 text-sm">
+                        <span aria-hidden className={`h-2 w-2 rounded-full ${u.active ? "bg-pos" : "bg-neg"}`} />
                         {u.active ? "Active" : "Deactivated"}
                       </span>
                     </td>
-                    <td className="whitespace-nowrap text-sm">{when(u.lastLoginAt)}</td>
-                    <td className="whitespace-nowrap text-right">
-                      <button className="mr-3 text-xs font-medium text-accent hover:underline" onClick={() => setEditing(u)}>Edit</button>
-                      <button className="mr-3 text-xs font-medium text-accent hover:underline" onClick={() => setResetting(u)}>
-                        {self ? "Change password" : "Reset password"}
-                      </button>
-                      {!self && (
-                        <>
-                          <button className="mr-3 text-xs font-medium text-warn hover:underline" onClick={() => toggleActive(u)}>
-                            {u.active ? "Deactivate" : "Reactivate"}
-                          </button>
-                          <button className="text-xs font-medium text-neg hover:underline" onClick={() => remove(u)}>Delete</button>
-                        </>
-                      )}
+                    <td className="text-sm" title={u.lastLoginAt ? when(u.lastLoginAt) : undefined}>
+                      <span className={u.lastLoginAt ? "" : "text-muted"}>{agoTime(u.lastLoginAt)}</span>
+                    </td>
+                    <td className="text-right">
+                      <span className="inline-flex items-center gap-1">
+                        <button className="btn-secondary px-2.5 py-1 text-xs" onClick={() => setEditing(u)}>Edit</button>
+                        <button className="btn-secondary px-2.5 py-1 text-xs" onClick={() => setResetting(u)}>
+                          {self ? "Password" : "Reset password"}
+                        </button>
+                        {!self && (
+                          <>
+                            <button className="rounded-md px-2 py-1 text-xs font-medium text-warn hover:bg-warn-soft" onClick={() => toggleActive(u)}>
+                              {u.active ? "Deactivate" : "Reactivate"}
+                            </button>
+                            <button className="rounded-md px-2 py-1 text-xs font-medium text-neg hover:bg-neg-soft" onClick={() => remove(u)}>Delete</button>
+                          </>
+                        )}
+                      </span>
                     </td>
                   </tr>
                 );

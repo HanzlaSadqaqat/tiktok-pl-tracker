@@ -5,20 +5,21 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ACCESS_LABELS, LAST_CLIENT_COOKIE, ROLE_LABELS } from "@/lib/constants";
 import type { ClientWithAccess, SessionUser } from "@/lib/types";
+import { Avatar, Icon, type IconName } from "./admin";
 
-const CLIENT_LINKS = [
-  { sub: "", label: "Dashboard" },
-  { sub: "/orders", label: "Orders" },
-  { sub: "/expenses", label: "Business Expenses" },
-  { sub: "/reports", label: "Monthly Reports" },
-  { sub: "/products", label: "Product Analysis" },
-  { sub: "/settings", label: "Settings", adminOnly: true },
+const CLIENT_LINKS: { sub: string; label: string; icon: IconName; adminOnly?: boolean }[] = [
+  { sub: "", label: "Dashboard", icon: "grid" },
+  { sub: "/orders", label: "Orders", icon: "cart" },
+  { sub: "/expenses", label: "Business Expenses", icon: "wallet" },
+  { sub: "/reports", label: "Monthly Reports", icon: "chart" },
+  { sub: "/products", label: "Product Analysis", icon: "box" },
+  { sub: "/settings", label: "Settings & people", icon: "cog", adminOnly: true },
 ];
 
-const AGENCY_LINKS = [
-  { href: "/clients", label: "All clients", exact: true },
-  { href: "/clients/manage", label: "Clients" },
-  { href: "/users", label: "Users" },
+const AGENCY_LINKS: { href: string; label: string; icon: IconName; exact?: boolean }[] = [
+  { href: "/clients", label: "All clients", icon: "layers", exact: true },
+  { href: "/clients/manage", label: "Clients", icon: "store" },
+  { href: "/users", label: "Users", icon: "users" },
 ];
 
 /** "/c/my-shop/orders" -> { slug: "my-shop", sub: "/orders" } */
@@ -58,7 +59,7 @@ export function Nav({ user, clients, lastClientId }: { user: SessionUser | null;
   }
 
   const linkClass = (on: boolean) =>
-    `block rounded-md px-3 py-2 text-sm transition ${on ? "bg-white/15 font-medium text-white" : "text-white/70 hover:bg-white/10 hover:text-white"}`;
+    `relative flex items-center gap-2.5 rounded-md px-3 py-2 text-sm transition ${on ? "bg-white/15 font-medium text-white before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-[#5fd38d]" : "text-white/70 hover:bg-white/10 hover:text-white"}`;
 
   return (
     <aside className="bg-navy text-white md:sticky md:top-0 md:h-screen md:w-64 md:shrink-0 md:overflow-y-auto">
@@ -90,9 +91,12 @@ export function Nav({ user, clients, lastClientId }: { user: SessionUser | null;
         {clients.length > 1 ? (
           <ClientSwitcher clients={clients} current={current} sub={here?.sub ?? ""} isAdmin={isAdmin} onPick={() => setOpen(false)} />
         ) : current ? (
-          <div className="mb-3 rounded-md bg-white/5 px-3 py-2">
-            <span className="block text-[11px] uppercase tracking-wide text-white/45">Client</span>
-            <span className="block truncate text-sm font-medium">{current.name}</span>
+          <div className="mb-3 flex items-center gap-2.5 rounded-lg bg-white/5 px-2.5 py-2">
+            <Avatar name={current.name} id={current.id} size="sm" onDark />
+            <span className="min-w-0">
+              <span className="block text-[11px] uppercase tracking-wide text-white/45">Client</span>
+              <span className="block truncate text-sm font-medium">{current.name}</span>
+            </span>
           </div>
         ) : null}
 
@@ -103,6 +107,7 @@ export function Nav({ user, clients, lastClientId }: { user: SessionUser | null;
               return (
                 <li key={l.sub}>
                   <Link href={href} onClick={() => setOpen(false)} className={linkClass(l.sub === "" ? pathname === href : isActive(href))}>
+                    <Icon name={l.icon} className="h-4 w-4 shrink-0 opacity-80" />
                     {l.label}
                   </Link>
                 </li>
@@ -114,11 +119,15 @@ export function Nav({ user, clients, lastClientId }: { user: SessionUser | null;
 
         {isAdmin && (
           <>
-            <p className="mt-5 px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-white/45">Agency</p>
-            <ul className="space-y-0.5">
+            <p className="mt-6 flex items-center gap-1.5 px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-white/45">
+              <Icon name="shield" className="h-3 w-3" />
+              Agency
+            </p>
+            <ul className="space-y-0.5 rounded-lg bg-white/[0.03] p-1 ring-1 ring-white/5">
               {AGENCY_LINKS.map((l) => (
                 <li key={l.href}>
                   <Link href={l.href} onClick={() => setOpen(false)} className={linkClass(isActive(l.href, l.exact))}>
+                    <Icon name={l.icon} className="h-4 w-4 shrink-0 opacity-80" />
                     {l.label}
                   </Link>
                 </li>
@@ -128,14 +137,18 @@ export function Nav({ user, clients, lastClientId }: { user: SessionUser | null;
         )}
 
         <div className="mt-6 border-t border-white/10 pt-4">
-          <Link href="/account" onClick={() => setOpen(false)} className={`block rounded-md px-3 py-2 transition ${isActive("/account") ? "bg-white/15" : "hover:bg-white/10"}`}>
-            <span className="block truncate text-sm font-medium text-white">{user.name}</span>
-            <span className="block truncate text-xs text-white/55">
-              {ROLE_LABELS[user.role]}
-              {!isAdmin && current && current.access !== "admin" && ` · ${ACCESS_LABELS[current.access]}`} · My account
+          <Link href="/account" onClick={() => setOpen(false)} className={`flex items-center gap-2.5 rounded-md px-2.5 py-2 transition ${isActive("/account") ? "bg-white/15" : "hover:bg-white/10"}`}>
+            <Avatar name={user.name} id={user.id} size="sm" round onDark />
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-medium text-white">{user.name}</span>
+              <span className="block truncate text-xs text-white/55">
+                {ROLE_LABELS[user.role]}
+                {!isAdmin && current && current.access !== "admin" && ` · ${ACCESS_LABELS[current.access]}`} · My account
+              </span>
             </span>
           </Link>
-          <button onClick={signOut} className="mt-1 w-full rounded-md px-3 py-2 text-left text-sm text-white/60 hover:bg-white/10 hover:text-white">
+          <button onClick={signOut} className="mt-1 flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm text-white/60 hover:bg-white/10 hover:text-white">
+            <Icon name="logout" className="h-4 w-4" />
             Sign out
           </button>
         </div>
@@ -189,9 +202,16 @@ function ClientSwitcher({
         aria-haspopup="listbox"
         aria-expanded={open}
       >
-        <span className="min-w-0">
-          <span className="block text-[11px] uppercase tracking-wide text-white/45">Client</span>
-          <span className="block truncate text-sm font-medium">{current?.name ?? "Choose a client"}</span>
+        <span className="flex min-w-0 items-center gap-2.5">
+          {current ? (
+            <Avatar name={current.name} id={current.id} size="sm" onDark />
+          ) : (
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-white/10"><Icon name="store" className="h-4 w-4" /></span>
+          )}
+          <span className="min-w-0">
+            <span className="block text-[11px] uppercase tracking-wide text-white/45">Client · {clients.length}</span>
+            <span className="block truncate text-sm font-medium">{current?.name ?? "Choose a client"}</span>
+          </span>
         </span>
         <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-white/60" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
           <path d="M7 10l5 5 5-5" />
@@ -217,13 +237,16 @@ function ClientSwitcher({
                     setQ("");
                     onPick();
                   }}
-                  className={`block px-3 py-2 text-sm hover:bg-canvas ${c.id === current?.id ? "bg-accent-soft font-medium text-accent" : ""}`}
+                  className={`flex items-center gap-2.5 px-3 py-2 text-sm hover:bg-canvas ${c.id === current?.id ? "bg-accent-soft font-medium text-accent" : ""}`}
                 >
+                  <Avatar name={c.name} id={c.id} size="sm" />
+                  <span className="min-w-0">
                   <span className="block truncate">{c.name}</span>
                   <span className="block truncate text-xs text-muted">
                     {[c.shopName, c.marketplace, c.status === "Archived" ? "Archived" : null, c.access === "admin" ? null : ACCESS_LABELS[c.access]]
                       .filter(Boolean)
                       .join(" · ") || c.slug}
+                  </span>
                   </span>
                 </Link>
               </li>

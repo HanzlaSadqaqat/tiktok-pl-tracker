@@ -192,3 +192,18 @@ export async function replaceMemberships(userId: string, list: MembershipRef[]):
     );
   }
 }
+
+/** Number of members (not admins) with access to each client, for the Clients page. */
+export async function memberCounts(): Promise<Record<string, { edit: number; view: number }>> {
+  await connectDb();
+  const members = new Set((await UserModel.find({ role: "member" }, { _id: 1 }).lean()).map((u) => u._id.toString()));
+  const ms = await MembershipModel.find({}, { userId: 1, clientId: 1, access: 1 }).lean();
+  const out: Record<string, { edit: number; view: number }> = {};
+  for (const m of ms) {
+    if (!members.has(m.userId.toString())) continue;
+    const k = m.clientId.toString();
+    out[k] ??= { edit: 0, view: 0 };
+    out[k][m.access]++;
+  }
+  return out;
+}

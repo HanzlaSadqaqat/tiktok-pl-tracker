@@ -316,6 +316,8 @@ With a $49 business expense in the same month: gross profit 23.18, net profit **
 
 - A table of all **active** clients for a period filter (This Month by default, same options as the dashboard): orders (counted), revenue, gross profit, business expenses, net profit, net margin, and date of the last order. Amounts are in each client's own reporting currency, with the currency code shown.
 - Rows red for a net loss, yellow for a net margin below that client's own threshold.
+- Above the table: stat tiles (active clients, profitable, low margin, in loss, net profit per currency) and a "Needs attention" list of loss and low-margin clients. Each row shows the client's initials, a health badge (Profitable, Low margin, Loss, No activity, always with an icon and label), a thin margin bar with a tick at the client's threshold, and the last order as "3 days ago".
+- Sortable by client, health, orders, net margin and last order only. Money columns are not sortable because clients use different currencies.
 - One totals row per currency. Amounts in different currencies are never added together.
 - Each row links to that client's dashboard.
 - Calculated with the existing `summarize()` per client, loading only the period's orders and expenses (indexes `{ clientId, orderDate }` and `{ clientId, date }`).
