@@ -8,14 +8,17 @@ import { int, money, pct, tone } from "@/lib/format";
 export const metadata: Metadata = { title: "Product Analysis" };
 export const dynamic = "force-dynamic";
 
-function List({ title, rows, value, empty }: { title: string; rows: ProductRow[]; value: (r: ProductRow) => string; empty: string }) {
+function List({ title, rows, value, empty, tone = "accent" }: { title: string; rows: ProductRow[]; value: (r: ProductRow) => string; empty: string; tone?: "accent" | "navy" | "slate" }) {
   return (
-    <Card title={title} tone="accent">
+    <Card title={title} tone={tone}>
       {rows.length ? (
         <ul>
-          {rows.map((r) => (
-            <li key={r.productName + r.sku} className="flex items-center justify-between gap-3 border-b border-line/70 px-4 py-2 text-sm last:border-0">
-              <span className="truncate" title={r.productName}>{r.productName}{r.sku && <span className="ml-1 text-xs text-muted">{r.sku}</span>}</span>
+          {rows.map((r, i) => (
+            <li key={r.productName + r.sku} className="flex items-center justify-between gap-3 border-b border-line/60 px-4 py-2.5 text-sm last:border-0">
+              <span className="flex min-w-0 items-center gap-2.5" title={r.productName}>
+                <span className="num grid h-5 w-5 shrink-0 place-items-center rounded-md bg-canvas text-[11px] font-semibold text-slate">{i + 1}</span>
+                <span className="truncate">{r.productName}{r.sku && <span className="ml-1 font-mono text-[11px] text-muted">{r.sku}</span>}</span>
+              </span>
               <span className="num shrink-0 font-semibold">{value(r)}</span>
             </li>
           ))}
@@ -41,13 +44,14 @@ export default async function ProductsPage({ params }: { params: Params }) {
   return (
     <>
       <PageHeader
+        eyebrow={client.name}
         title="Product Performance"
-        subtitle={`${client.name}. All-time totals in ${settings.reportingCurrency}, cancelled orders excluded, sorted by profit. Low margin means below ${pct(settings.lowMarginThreshold)}.`}
+        subtitle={`All-time totals in ${settings.reportingCurrency}, cancelled orders excluded, sorted by profit. Low margin means below ${pct(settings.lowMarginThreshold)}.`}
       />
       <div className="mb-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <List title="Most profitable (top 5)" rows={top} value={(r) => money(r.profit)} empty="No profitable products yet" />
-        <List title="Low profit margin" rows={low} value={(r) => pct(r.margin)} empty="None" />
-        <List title="Generating losses" rows={losses} value={(r) => money(r.profit)} empty="None" />
+        <List title="Low profit margin" rows={low} value={(r) => pct(r.margin)} empty="None. Every product is above the threshold." tone="slate" />
+        <List title="Generating losses" rows={losses} value={(r) => money(r.profit)} empty="None. No product is losing money." tone="navy" />
         <List title="Best-selling (top 5 by units)" rows={best} value={(r) => `${int(r.units)} units`} empty="No sales yet" />
       </div>
       {!rows.length ? (
@@ -74,8 +78,8 @@ export default async function ProductsPage({ params }: { params: Params }) {
             <tbody>
               {rows.map((r) => (
                 <tr key={r.productName + r.sku} className={r.result === "Loss" ? "bg-neg-soft/40" : r.result === "Low margin" ? "bg-warn-soft/50" : ""}>
-                  <td className="max-w-64 truncate font-medium" title={r.productName}>{r.productName}</td>
-                  <td className="text-xs text-muted">{r.sku}</td>
+                  <td className="max-w-64 truncate font-medium text-ink" title={r.productName}>{r.productName}</td>
+                  <td className="font-mono text-[11px] text-muted">{r.sku}</td>
                   <td className="num text-right">{int(r.units)}</td>
                   <td className="num text-right">{money(r.revenue)}</td>
                   <td className="num text-right">{money(r.productCost)}</td>

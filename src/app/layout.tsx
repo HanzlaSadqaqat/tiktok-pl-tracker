@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Inter } from "next/font/google";
 import { cookies } from "next/headers";
 import { unstable_rethrow } from "next/navigation";
 import "./globals.css";
@@ -7,6 +8,8 @@ import { clientsForUser } from "@/lib/clients";
 import { LAST_CLIENT_COOKIE } from "@/lib/constants";
 import { getCurrentUser } from "@/lib/session";
 import type { ClientWithAccess, SessionUser } from "@/lib/types";
+
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 
 export const metadata: Metadata = {
   title: { default: "TikTok Shop P&L", template: "%s · TikTok Shop P&L" },
@@ -26,7 +29,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   }
   const lastClientId = (await cookies()).get(LAST_CLIENT_COOKIE)?.value ?? null;
   return (
-    <html lang="en">
+    <html lang="en" className={inter.variable}>
       <body className="min-h-screen font-sans antialiased">
         <div className="flex min-h-screen flex-col md:flex-row">
           <Nav user={user} clients={clients} lastClientId={lastClientId} />

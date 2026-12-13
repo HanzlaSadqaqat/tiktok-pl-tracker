@@ -65,12 +65,13 @@ export default async function ReportsPage({ params, searchParams }: { params: Pa
   return (
     <>
       <PageHeader
+        eyebrow={client.name}
         title="Monthly Profit & Loss"
-        subtitle={`${client.name}. Amounts in ${settings.reportingCurrency}. Cancelled orders excluded. Compare months to see whether the business is becoming more profitable.`}
+        subtitle={`Amounts in ${settings.reportingCurrency}. Cancelled orders excluded. Compare months to see whether the business is becoming more profitable.`}
         actions={
-          <div className="flex items-center gap-1 rounded-lg border border-line bg-white p-1">
+          <div className="card flex items-center gap-1 p-1">
             <Link href={`/c/${client.slug}/reports?year=${year - 1}`} className="rounded-md px-3 py-1.5 text-sm hover:bg-canvas" aria-label="Previous year">←</Link>
-            <span className="px-2 text-sm font-semibold text-navy">{year}</span>
+            <span className="num min-w-14 px-2 text-center text-base font-semibold text-navy">{year}</span>
             <Link href={`/c/${client.slug}/reports?year=${year + 1}`} className="rounded-md px-3 py-1.5 text-sm hover:bg-canvas" aria-label="Next year">→</Link>
           </div>
         }
@@ -85,15 +86,15 @@ export default async function ReportsPage({ params, searchParams }: { params: Pa
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.month}>
-                <td className="font-medium">{r.label}</td>
+              <tr key={r.month} className={r.orders === 0 && !r.businessExpenses ? "text-muted" : ""}>
+                <td className="font-medium text-navy">{r.label}</td>
                 {COLS.map((c) => <td key={c.key} className="num text-right">{cell(r[c.key] as number | null, c.kind)}</td>)}
               </tr>
             ))}
           </tbody>
           <tfoot>
             <tr className="bg-canvas font-semibold">
-              <td className="px-3 py-2.5">Total</td>
+              <td className="px-3 py-3 text-navy">Total {year}</td>
               {COLS.map((c) => <td key={c.key} className="num px-3 text-right">{cell(totals[c.key], c.kind)}</td>)}
             </tr>
           </tfoot>

@@ -26,7 +26,7 @@ export function PeriodFilter({ period, start, end }: { period: Period; start: st
   }
 
   return (
-    <div className="flex flex-wrap items-end gap-3 rounded-lg border border-line bg-white p-3">
+    <div className="card flex flex-wrap items-end gap-3 p-3">
       <div>
         <label className="label" htmlFor="period">Period</label>
         <select id="period" className="field min-w-40" value={period} onChange={(e) => go(e.target.value as Period)}>

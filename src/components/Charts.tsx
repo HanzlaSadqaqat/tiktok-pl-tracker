@@ -41,13 +41,23 @@ const STATUS_COLORS: Record<string, string> = {
 const axis = { fontSize: 11, fill: "#5b6b82" };
 const compact = (v: number) => (Math.abs(v) >= 1000 ? `${(v / 1000).toFixed(1)}k` : String(Math.round(v)));
 
-function Frame({ title, children, empty }: { title: string; children: React.ReactElement; empty?: boolean }) {
+/** Shared tooltip look: white card, soft border, tabular numbers. */
+const tip = {
+  contentStyle: { borderRadius: 10, border: "1px solid #d5dae1", boxShadow: "0 4px 16px rgba(31,42,68,0.08)", fontSize: 12, padding: "8px 10px" },
+  labelStyle: { color: "#1f2a44", fontWeight: 600, marginBottom: 4 },
+  itemStyle: { padding: 0, fontVariantNumeric: "tabular-nums" },
+  cursor: { fill: "rgba(31,95,191,0.06)" },
+} as const;
+const legend = { wrapperStyle: { fontSize: 12, color: "#5b6b82" }, iconType: "circle" as const, iconSize: 8 };
+
+function Frame({ title, subtitle, children, empty }: { title: string; subtitle?: string; children: React.ReactElement; empty?: boolean }) {
   return (
-    <div className="rounded-lg border border-line bg-white p-4">
-      <h3 className="mb-3 text-sm font-semibold text-navy">{title}</h3>
-      <div className="h-64">
+    <div className="card p-4">
+      <h3 className="text-sm font-semibold text-navy">{title}</h3>
+      {subtitle && <p className="text-xs text-muted">{subtitle}</p>}
+      <div className="mt-3 h-64">
         {empty ? (
-          <div className="grid h-full place-items-center text-sm text-muted">No data for this period</div>
+          <div className="grid h-full place-items-center rounded-lg bg-canvas/60 text-sm text-muted">No data for this period</div>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
             {children}
@@ -85,15 +95,15 @@ export function DashboardCharts({
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <Frame title="Monthly Revenue vs Net Profit" empty={noTrend}>
+      <Frame title="Monthly revenue vs net profit" subtitle="Last 12 months · net profit bars turn red in a loss month" empty={noTrend}>
         <BarChart data={trend} margin={{ left: -10, right: 8 }}>
           <CartesianGrid stroke={C.grid} vertical={false} />
           <XAxis dataKey="label" tick={axis} tickLine={false} axisLine={false} />
           <YAxis tick={axis} tickFormatter={compact} tickLine={false} axisLine={false} />
-          <Tooltip formatter={moneyTip} />
-          <Legend wrapperStyle={{ fontSize: 12 }} />
-          <Bar dataKey="revenue" name="Revenue" fill={C.accent} radius={[3, 3, 0, 0]} />
-          <Bar dataKey="netProfit" name="Net profit" radius={[3, 3, 0, 0]}>
+          <Tooltip formatter={moneyTip} {...tip} />
+          <Legend {...legend} />
+          <Bar dataKey="revenue" name="Revenue" fill={C.accent} radius={[4, 4, 0, 0]} maxBarSize={22} />
+          <Bar dataKey="netProfit" name="Net profit" radius={[4, 4, 0, 0]} maxBarSize={22}>
             {trend.map((t, i) => (
               <Cell key={i} fill={t.netProfit < 0 ? C.neg : C.pos} />
             ))}
@@ -101,59 +111,59 @@ export function DashboardCharts({
         </BarChart>
       </Frame>
 
-      <Frame title="Monthly Expenses (order-level and business)" empty={noTrend}>
+      <Frame title="Monthly expenses" subtitle="Order-level costs and business expenses, stacked" empty={noTrend}>
         <BarChart data={trend} margin={{ left: -10, right: 8 }}>
           <CartesianGrid stroke={C.grid} vertical={false} />
           <XAxis dataKey="label" tick={axis} tickLine={false} axisLine={false} />
           <YAxis tick={axis} tickFormatter={compact} tickLine={false} axisLine={false} />
-          <Tooltip formatter={moneyTip} />
-          <Legend wrapperStyle={{ fontSize: 12 }} />
-          <Bar dataKey="orderExpenses" name="Order-level costs" stackId="e" fill={C.slate} />
-          <Bar dataKey="businessExpenses" name="Business expenses" stackId="e" fill={C.amber} radius={[3, 3, 0, 0]} />
+          <Tooltip formatter={moneyTip} {...tip} />
+          <Legend {...legend} />
+          <Bar dataKey="orderExpenses" name="Order-level costs" stackId="e" fill={C.slate} maxBarSize={28} stroke="#fff" strokeWidth={2} />
+          <Bar dataKey="businessExpenses" name="Business expenses" stackId="e" fill={C.amber} radius={[4, 4, 0, 0]} maxBarSize={28} stroke="#fff" strokeWidth={2} />
         </BarChart>
       </Frame>
 
-      <Frame title="Net Profit Margin Trend" empty={noTrend}>
+      <Frame title="Net profit margin" subtitle="Net profit as a share of revenue, by month" empty={noTrend}>
         <LineChart data={trend} margin={{ left: -10, right: 8 }}>
           <CartesianGrid stroke={C.grid} vertical={false} />
           <XAxis dataKey="label" tick={axis} tickLine={false} axisLine={false} />
           <YAxis tick={axis} tickFormatter={(v: number) => `${Math.round(v * 100)}%`} tickLine={false} axisLine={false} />
-          <Tooltip formatter={(v: unknown) => pct(Number(v))} />
-          <Line type="monotone" dataKey="netMargin" name="Net margin" stroke={C.accent} strokeWidth={2.5} dot={{ r: 3 }} />
+          <Tooltip formatter={(v: unknown) => pct(Number(v))} {...tip} cursor={{ stroke: "#d5dae1" }} />
+          <Line type="monotone" dataKey="netMargin" name="Net margin" stroke={C.accent} strokeWidth={2.5} dot={{ r: 4, strokeWidth: 2, fill: "#fff" }} activeDot={{ r: 5 }} />
         </LineChart>
       </Frame>
 
-      <Frame title="Revenue by Product (top 8)" empty={!products.length}>
+      <Frame title="Revenue by product" subtitle="Top 8 in this period" empty={!products.length}>
         <BarChart data={products} layout="vertical" margin={{ left: 10, right: 16 }}>
           <CartesianGrid stroke={C.grid} horizontal={false} />
           <XAxis type="number" tick={axis} tickFormatter={compact} tickLine={false} axisLine={false} />
           <YAxis type="category" dataKey="name" width={130} tick={axis} tickLine={false} axisLine={false} />
-          <Tooltip formatter={moneyTip} />
-          <Bar dataKey="revenue" name="Revenue" fill={C.accent} radius={[0, 3, 3, 0]} />
+          <Tooltip formatter={moneyTip} {...tip} />
+          <Bar dataKey="revenue" name="Revenue" fill={C.accent} radius={[0, 4, 4, 0]} maxBarSize={18} />
         </BarChart>
       </Frame>
 
-      <Frame title="Business Expenses by Category" empty={!cats.length}>
+      <Frame title="Business expenses by category" subtitle="In this period" empty={!cats.length}>
         <PieChart>
-          <Pie data={cats} dataKey="value" nameKey="name" innerRadius="50%" outerRadius="80%" paddingAngle={2}>
+          <Pie data={cats} dataKey="value" nameKey="name" innerRadius="55%" outerRadius="82%" paddingAngle={1} stroke="#fff" strokeWidth={2}>
             {cats.map((c, i) => (
               <Cell key={c.name} fill={PIE[i % PIE.length]} />
             ))}
           </Pie>
-          <Tooltip formatter={moneyTip} />
-          <Legend layout="vertical" align="right" verticalAlign="middle" wrapperStyle={{ fontSize: 12 }} />
+          <Tooltip formatter={moneyTip} {...tip} />
+          <Legend layout="vertical" align="right" verticalAlign="middle" {...legend} />
         </PieChart>
       </Frame>
 
-      <Frame title="Order Status Distribution" empty={!sts.length}>
+      <Frame title="Order status" subtitle="Orders in this period by TikTok status" empty={!sts.length}>
         <PieChart>
-          <Pie data={sts} dataKey="value" nameKey="name" innerRadius="50%" outerRadius="80%" paddingAngle={2}>
+          <Pie data={sts} dataKey="value" nameKey="name" innerRadius="55%" outerRadius="82%" paddingAngle={1} stroke="#fff" strokeWidth={2}>
             {sts.map((s) => (
               <Cell key={s.name} fill={STATUS_COLORS[s.name] ?? C.slate} />
             ))}
           </Pie>
-          <Tooltip />
-          <Legend layout="vertical" align="right" verticalAlign="middle" wrapperStyle={{ fontSize: 12 }} />
+          <Tooltip {...tip} />
+          <Legend layout="vertical" align="right" verticalAlign="middle" {...legend} />
         </PieChart>
       </Frame>
     </div>
@@ -163,13 +173,13 @@ export function DashboardCharts({
 export function MonthlyTrendChart({ rows }: { rows: { label: string; revenue: number; grossProfit: number; netProfit: number }[] }) {
   const empty = rows.every((r) => !r.revenue && !r.netProfit);
   return (
-    <Frame title="Revenue, Gross Profit and Net Profit by Month" empty={empty}>
+    <Frame title="Revenue, gross profit and net profit" subtitle="By month for the selected year" empty={empty}>
       <LineChart data={rows} margin={{ left: -10, right: 8 }}>
         <CartesianGrid stroke={C.grid} vertical={false} />
         <XAxis dataKey="label" tick={axis} tickLine={false} axisLine={false} />
         <YAxis tick={axis} tickFormatter={compact} tickLine={false} axisLine={false} />
-        <Tooltip formatter={(v: unknown) => money(Number(v))} />
-        <Legend wrapperStyle={{ fontSize: 12 }} />
+        <Tooltip formatter={(v: unknown) => money(Number(v))} {...tip} cursor={{ stroke: "#d5dae1" }} />
+        <Legend {...legend} />
         <Line type="monotone" dataKey="revenue" name="Revenue" stroke={C.accent} strokeWidth={2} dot={false} />
         <Line type="monotone" dataKey="grossProfit" name="Gross profit" stroke={C.accentSoft} strokeWidth={2} dot={false} />
         <Line type="monotone" dataKey="netProfit" name="Net profit" stroke={C.pos} strokeWidth={2.5} dot={false} />

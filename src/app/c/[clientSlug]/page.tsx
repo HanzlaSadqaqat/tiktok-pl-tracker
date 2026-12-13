@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { DashboardCharts } from "@/components/Charts";
 import { PeriodFilter } from "@/components/PeriodFilter";
+import { StatTile } from "@/components/admin";
 import { Card, MetricRow, PageHeader } from "@/components/ui";
 import { monthlyRows, summarize } from "@/lib/calc";
 import { EXPENSE_CATEGORIES, ORDER_STATUSES, PERIODS, type Period } from "@/lib/constants";
@@ -54,12 +55,9 @@ export default async function DashboardPage({ params, searchParams }: { params: 
   return (
     <>
       <PageHeader
-        title={client.name}
-        subtitle={
-          <>
-            Profit &amp; loss dashboard. All amounts in {settings.reportingCurrency}. Gross profit = revenue minus order-level costs. Net profit = gross profit minus business expenses.
-          </>
-        }
+        eyebrow={client.name}
+        title="Profit & Loss Dashboard"
+        subtitle={<>All amounts in {settings.reportingCurrency}. Gross profit = revenue minus order-level costs. Net profit = gross profit minus business expenses.</>}
       />
 
       <div className="mb-6 flex flex-col gap-2">
@@ -68,10 +66,30 @@ export default async function DashboardPage({ params, searchParams }: { params: 
         </Suspense>
         <p className="text-xs text-muted">Showing {allTime ? "all dates" : `${niceDate(start)} to ${niceDate(end)}`}</p>
         {missingFx.length > 0 && (
-          <p className="rounded-md bg-warn-soft px-3 py-2 text-sm text-warn">
+          <p className="rounded-lg border border-warn/25 bg-warn-soft px-3 py-2 text-sm text-warn">
             No exchange rate for {missingFx.join(", ")}. These amounts are counted 1:1 until you add a rate in Settings.
           </p>
         )}
+      </div>
+
+      <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <StatTile label="Revenue" value={money(s.revenue)} icon="cart" tone="accent" hint={`${int(s.countedOrders)} counted orders`} />
+        <StatTile label="Order costs" value={money(s.orderExpenses)} icon="box" hint="Product, fees, shipping, ads, tax" />
+        <StatTile label="Business expenses" value={money(s.businessExpenses)} icon="wallet" hint="Tools, staff and other overheads" />
+        <StatTile
+          label="Net profit"
+          value={<span className={s.netProfit < 0 ? "text-neg" : s.netProfit > 0 ? "text-pos" : ""}>{money(s.netProfit)}</span>}
+          icon={s.netProfit < 0 ? "down" : "check"}
+          tone={s.netProfit < 0 ? "neg" : "pos"}
+          hint={`Realized ${money(s.realizedNetProfit)} · pending ${money(s.pendingProfit)}`}
+        />
+        <StatTile
+          label="Net margin"
+          value={<span className={s.netMargin < 0 ? "text-neg" : ""}>{pct(s.netMargin)}</span>}
+          icon={s.netMargin < 0 ? "down" : s.netMargin < settings.lowMarginThreshold ? "alert" : "chart"}
+          tone={s.netMargin < 0 ? "neg" : s.netMargin < settings.lowMarginThreshold ? "warn" : "default"}
+          hint={`Low-margin threshold ${pct(settings.lowMarginThreshold)} · ROI ${pct(s.roi)}`}
+        />
       </div>
 
       <div className="mb-6 grid gap-4 lg:grid-cols-3">
@@ -84,7 +102,7 @@ export default async function DashboardPage({ params, searchParams }: { params: 
           <MetricRow label="Refunded" value={int(s.refunded)} />
           <MetricRow label="Counted orders (excl. cancelled)" value={int(s.countedOrders)} />
         </Card>
-        <Card title="Revenue & Order Costs">
+        <Card title="Revenue & Order Costs" tone="accent">
           <MetricRow label="Sales revenue (net of refunds)" value={money(s.revenue)} strong />
           <MetricRow label="Product costs" value={money(s.productCost)} />
           <MetricRow label="TikTok fees" value={money(s.tiktokFees)} />
@@ -94,7 +112,7 @@ export default async function DashboardPage({ params, searchParams }: { params: 
           <MetricRow label="Other order costs" value={money(s.otherCosts)} />
           <MetricRow label="Total order-level expenses" value={money(s.orderExpenses)} />
         </Card>
-        <Card title="Profit">
+        <Card title="Profit" tone="slate">
           <MetricRow label="Gross profit" value={money(s.grossProfit)} signed={s.grossProfit} />
           <MetricRow label="Gross margin" value={pct(s.grossMargin)} signed={s.grossMargin} />
           <MetricRow label="Business expenses (operating)" value={money(s.businessExpenses)} />

@@ -68,9 +68,9 @@ export function SettingsForm({ clientId, clientName }: { clientId: string; clien
 
   return (
     <>
-      <PageHeader title="Settings" subtitle={`${clientName}. These values apply to every order, expense and report of this client only.`} />
+      <PageHeader eyebrow={clientName} title="Settings" subtitle="These values apply to every order, expense and report of this client only." />
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="General">
+        <Card title="General" subtitle="Currency, margin threshold and sales tax">
           <div className="space-y-4 p-4">
             <div>
               <label className="label" htmlFor="rc">Reporting currency</label>

@@ -8,7 +8,8 @@ import type { AppSettings, ExpenseWithCalc } from "@/lib/types";
 import { ExpenseForm } from "./ExpenseForm";
 import { ImportCsv } from "./ImportCsv";
 import { Modal } from "./Modal";
-import { Badge, Card, Empty, MetricRow, PageHeader } from "./ui";
+import { Icon } from "./admin";
+import { Badge, Card, Empty, MetricRow, PageHeader, RowActions } from "./ui";
 
 export function ExpensesClient({ clientId, clientName, today, canEdit }: { clientId: string; clientName: string; today: string; canEdit: boolean }) {
   const api = `/api/clients/${clientId}`;
@@ -81,14 +82,15 @@ export function ExpensesClient({ clientId, clientName, today, canEdit }: { clien
   return (
     <>
       <PageHeader
+        eyebrow={clientName}
         title="Business Expenses"
-        subtitle={`${clientName}. Costs not tied to a single order, such as Kalodata, Shopify, software and staff. They reduce net profit, never individual orders.`}
+        subtitle="Costs not tied to a single order, such as Kalodata, Shopify, software and staff. They reduce net profit, never individual orders."
         actions={
           canEdit && (
-          <>
-            <ImportCsv endpoint={`${api}/expenses/import`} tabName="Business Expenses" onDone={load} />
-            <button className="btn-primary" onClick={() => setEditing("new")} disabled={!settings}>+ Add expense</button>
-          </>
+            <>
+              <ImportCsv endpoint={`${api}/expenses/import`} tabName="Business Expenses" onDone={load} />
+              <button className="btn-primary" onClick={() => setEditing("new")} disabled={!settings}>+ Add expense</button>
+            </>
           )
         }
       />
@@ -105,7 +107,7 @@ export function ExpensesClient({ clientId, clientName, today, canEdit }: { clien
           <MetricRow label="Pending (unpaid)" value={money(summary.pending)} />
           <MetricRow label="All time" value={money(summary.total)} />
         </Card>
-        <Card title="Expenses by Category" className="lg:col-span-2">
+        <Card title="Expenses by category" subtitle={`In ${cur}`} className="lg:col-span-2" tone="slate">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
@@ -114,6 +116,7 @@ export function ExpensesClient({ clientId, clientName, today, canEdit }: { clien
                   <th className="px-4 py-2 text-right font-medium">This month</th>
                   <th className="px-4 py-2 text-right font-medium">This year</th>
                   <th className="px-4 py-2 text-right font-medium">All time</th>
+                  <th className="hidden w-32 px-4 py-2 font-medium sm:table-cell"><span className="sr-only">Share of all time</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -123,6 +126,11 @@ export function ExpensesClient({ clientId, clientName, today, canEdit }: { clien
                     <td className="num px-4 py-1.5 text-right">{money(c.month)}</td>
                     <td className="num px-4 py-1.5 text-right">{money(c.year)}</td>
                     <td className="num px-4 py-1.5 text-right">{money(c.all)}</td>
+                    <td className="hidden px-4 py-1.5 sm:table-cell" title={summary.total ? `${((c.all / summary.total) * 100).toFixed(1)}% of all time` : undefined}>
+                      <span className="block h-1.5 overflow-hidden rounded-full bg-canvas">
+                        <span className="block h-full rounded-full bg-slate" style={{ width: `${summary.total ? (c.all / summary.total) * 100 : 0}%` }} />
+                      </span>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -131,10 +139,13 @@ export function ExpensesClient({ clientId, clientName, today, canEdit }: { clien
         </Card>
       </div>
 
-      <div className="mb-4 grid gap-3 rounded-lg border border-line bg-white p-3 sm:grid-cols-3">
+      <div className="card mb-4 grid gap-3 p-3 sm:grid-cols-3">
         <div>
           <label className="label" htmlFor="eq">Search</label>
-          <input id="eq" className="field" placeholder="Name or description" value={q} onChange={(e) => setQ(e.target.value)} />
+          <div className="relative">
+            <span className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-muted"><Icon name="search" /></span>
+            <input id="eq" className="field pl-9" placeholder="Name or description" value={q} onChange={(e) => setQ(e.target.value)} />
+          </div>
         </div>
         <div>
           <label className="label" htmlFor="ec">Category</label>
@@ -155,7 +166,10 @@ export function ExpensesClient({ clientId, clientName, today, canEdit }: { clien
       {loading && !expenses.length ? (
         <Empty>Loading expenses...</Empty>
       ) : !expenses.length ? (
-        <Empty>No business expenses yet. Add one, or import the Business Expenses tab from your Google Sheet.</Empty>
+        <Empty icon={<Icon name="wallet" className="h-5 w-5" />}>
+          <p className="font-medium text-navy">No business expenses yet</p>
+          <p className="mt-1">{canEdit ? "Add one, or import the Business Expenses tab from your Google Sheet." : "Expenses will appear here once they are added."}</p>
+        </Empty>
       ) : (
         <div className="table-wrap">
           <table className="data-table">
@@ -175,24 +189,19 @@ export function ExpensesClient({ clientId, clientName, today, canEdit }: { clien
             <tbody>
               {shown.map((e) => (
                 <tr key={e.id}>
-                  <td>{niceDate(e.date)}</td>
-                  <td className="max-w-64 truncate" title={e.description || e.name}>
-                    {e.name}
+                  <td className="text-sm">{niceDate(e.date)}</td>
+                  <td className="max-w-64" title={e.description || e.name}>
+                    <span className="block truncate font-medium text-ink">{e.name}</span>
                     {e.description && <span className="block truncate text-xs text-muted">{e.description}</span>}
                   </td>
-                  <td>{e.category}</td>
-                  <td>{e.billingType}</td>
+                  <td className="text-sm">{e.category}</td>
+                  <td><span className="rounded-md bg-canvas px-1.5 py-0.5 text-xs font-medium text-slate ring-1 ring-line">{e.billingType}</span></td>
                   <td className="num text-right">{money(e.amount)} <span className="text-xs text-muted">{e.currency}</span></td>
                   <td><Badge>{e.paymentStatus}</Badge></td>
-                  <td>{e.paymentMethod}</td>
+                  <td className="text-sm text-slate">{e.paymentMethod}</td>
                   <td className="num text-right font-semibold">{money(e.amountReporting)}</td>
                   <td className="text-right">
-                    {canEdit && (
-                      <>
-                      <button className="mr-2 text-xs font-medium text-accent hover:underline" onClick={() => setEditing(e)}>Edit</button>
-                      <button className="text-xs font-medium text-neg hover:underline" onClick={() => remove(e)}>Delete</button>
-                      </>
-                    )}
+                    {canEdit && <RowActions label={e.name} onEdit={() => setEditing(e)} onDelete={() => remove(e)} />}
                   </td>
                 </tr>
               ))}

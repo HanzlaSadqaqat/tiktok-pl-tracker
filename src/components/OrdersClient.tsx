@@ -7,7 +7,8 @@ import type { AppSettings, OrderWithCalc } from "@/lib/types";
 import { ImportCsv } from "./ImportCsv";
 import { Modal } from "./Modal";
 import { OrderForm } from "./OrderForm";
-import { Badge, Empty, PageHeader } from "./ui";
+import { Icon } from "./admin";
+import { Badge, Empty, Figure, PageHeader, RowActions, StatusPill } from "./ui";
 
 const RESULT_ROW: Record<string, string> = {
   Loss: "bg-neg-soft/40",
@@ -76,26 +77,44 @@ export function OrdersClient({ clientId, clientName, today, canEdit }: { clientI
   }
 
   const cur = settings?.reportingCurrency ?? "";
+  const filtered = !!(q || status || result || from || to);
 
   return (
     <>
       <PageHeader
+        eyebrow={clientName}
         title="Orders"
-        subtitle={`${clientName}. One row per TikTok Shop order. Profit columns are calculated automatically in ${cur || "your reporting currency"}.`}
+        subtitle={`One row per TikTok Shop order. Profit columns (slate headers) are calculated automatically in ${cur || "your reporting currency"}.`}
         actions={
           canEdit && (
-          <>
-            <ImportCsv endpoint={`${api}/orders/import`} tabName="Orders" onDone={load} />
-            <button className="btn-primary" onClick={() => setEditing("new")} disabled={!settings}>+ Add order</button>
-          </>
+            <>
+              <ImportCsv endpoint={`${api}/orders/import`} tabName="Orders" onDone={load} />
+              <button className="btn-primary" onClick={() => setEditing("new")} disabled={!settings}>+ Add order</button>
+            </>
           )
         }
       />
 
-      <div className="mb-4 grid gap-3 rounded-lg border border-line bg-white p-3 sm:grid-cols-2 lg:grid-cols-5">
+      {orders.length > 0 && (
+        <div className="card mb-4 grid grid-cols-2 gap-4 p-4 sm:grid-cols-4">
+          <Figure label={filtered ? "Orders shown" : "Orders"} value={`${shown.length}${filtered ? ` of ${orders.length}` : ""}`} />
+          <Figure label={`Revenue (${cur})`} value={money(totals.revenue)} />
+          <Figure label={`Total costs (${cur})`} value={money(totals.costs)} />
+          <Figure
+            label={`Net profit (${cur})`}
+            value={money(totals.profit)}
+            valueClass={totals.profit < 0 ? "text-neg" : totals.profit > 0 ? "text-pos" : "text-navy"}
+          />
+        </div>
+      )}
+
+      <div className="card mb-4 grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-6">
         <div className="lg:col-span-2">
           <label className="label" htmlFor="q">Search</label>
-          <input id="q" className="field" placeholder="Order ID, product, SKU or notes" value={q} onChange={(e) => setQ(e.target.value)} />
+          <div className="relative">
+            <span className="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-muted"><Icon name="search" /></span>
+            <input id="q" className="field pl-9" placeholder="Order ID, product, SKU or notes" value={q} onChange={(e) => setQ(e.target.value)} />
+          </div>
         </div>
         <div>
           <label className="label" htmlFor="fs">Status</label>
@@ -121,6 +140,21 @@ export function OrdersClient({ clientId, clientName, today, canEdit }: { clientI
             <input id="ft" type="date" className="field" value={to} onChange={(e) => setTo(e.target.value)} />
           </div>
         </div>
+        <div className="flex items-end">
+          <button
+            className="btn-secondary w-full"
+            disabled={!filtered}
+            onClick={() => {
+              setQ("");
+              setStatus("");
+              setResult("");
+              setFrom("");
+              setTo("");
+            }}
+          >
+            Clear filters
+          </button>
+        </div>
       </div>
 
       {error && <p className="mb-4 rounded-md bg-neg-soft px-3 py-2 text-sm text-neg">{error}</p>}
@@ -128,9 +162,12 @@ export function OrdersClient({ clientId, clientName, today, canEdit }: { clientI
       {loading && !orders.length ? (
         <Empty>Loading orders...</Empty>
       ) : !orders.length ? (
-        <Empty>
-          No orders yet. Add your first order, or import the Orders tab from your Google Sheet.
+        <Empty icon={<Icon name="cart" className="h-5 w-5" />}>
+          <p className="font-medium text-navy">No orders yet</p>
+          <p className="mt-1">{canEdit ? "Add your first order, or import the Orders tab from your Google Sheet." : "Orders will appear here once they are added."}</p>
         </Empty>
+      ) : !shown.length ? (
+        <Empty>No orders match these filters.</Empty>
       ) : (
         <div className="table-wrap">
           <table className="data-table">
@@ -158,14 +195,19 @@ export function OrdersClient({ clientId, clientName, today, canEdit }: { clientI
             <tbody>
               {shown.map((o) => (
                 <tr key={o.id} className={RESULT_ROW[o.calc.result] ?? ""}>
-                  <td>{niceDate(o.orderDate)}</td>
-                  <td className="font-mono text-xs">{o.orderId}</td>
-                  <td className="max-w-56 truncate" title={o.productName}>
-                    {o.productName}
-                    {o.sku && <span className="ml-1 text-xs text-muted">{o.sku}</span>}
+                  <td className="text-sm">{niceDate(o.orderDate)}</td>
+                  <td className="font-mono text-xs text-slate">{o.orderId}</td>
+                  <td className="max-w-60" title={o.productName}>
+                    <span className="block truncate font-medium text-ink">{o.productName}</span>
+                    {o.sku && <span className="block truncate font-mono text-[11px] text-muted">{o.sku}</span>}
                   </td>
-                  <td>{o.status}</td>
-                  <td className="text-xs">{o.payoutStatus}</td>
+                  <td><StatusPill status={o.status} /></td>
+                  <td className="text-xs">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${o.payoutStatus === "Settled" ? "bg-pos" : "bg-warn"}`} />
+                      {o.payoutStatus}
+                    </span>
+                  </td>
                   <td className="num text-right">{o.quantity}</td>
                   <td className="num text-right">
                     {money(o.salePrice)} {o.currency !== cur && <span className="text-xs text-muted">{o.currency}</span>}
@@ -182,20 +224,15 @@ export function OrdersClient({ clientId, clientName, today, canEdit }: { clientI
                   <td><Badge>{o.calc.basis}</Badge></td>
                   <td><Badge>{o.calc.result}</Badge></td>
                   <td className="text-right">
-                    {canEdit && (
-                      <>
-                      <button className="mr-2 text-xs font-medium text-accent hover:underline" onClick={() => setEditing(o)}>Edit</button>
-                      <button className="text-xs font-medium text-neg hover:underline" onClick={() => remove(o)}>Delete</button>
-                      </>
-                    )}
+                    {canEdit && <RowActions label={`order ${o.orderId}`} onEdit={() => setEditing(o)} onDelete={() => remove(o)} />}
                   </td>
                 </tr>
               ))}
             </tbody>
             <tfoot>
               <tr className="bg-canvas font-semibold">
-                <td colSpan={7} className="px-3 py-2.5 text-sm">
-                  {shown.length} of {orders.length} orders
+                <td colSpan={7} className="px-3 py-3 text-sm">
+                  Total · {shown.length} of {orders.length} orders
                 </td>
                 <td className="num px-3 text-right">{money(totals.revenue)}</td>
                 <td colSpan={2} />

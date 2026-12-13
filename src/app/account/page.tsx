@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ChangePasswordForm } from "@/components/ChangePasswordForm";
+import { Avatar } from "@/components/admin";
 import { Card, PageHeader } from "@/components/ui";
 import { ROLE_LABELS } from "@/lib/constants";
 import { requirePage } from "@/lib/session";
@@ -12,6 +13,13 @@ export default async function AccountPage() {
   return (
     <>
       <PageHeader title="My account" />
+      <div className="card mb-5 flex max-w-3xl items-center gap-4 p-5">
+        <Avatar name={me.name} id={me.id} size="lg" round />
+        <div className="min-w-0">
+          <p className="truncate text-lg font-semibold text-navy">{me.name}</p>
+          <p className="truncate text-sm text-muted">{me.email} · {ROLE_LABELS[me.role]}</p>
+        </div>
+      </div>
       <div className="grid max-w-3xl gap-5 md:grid-cols-2">
         <Card title="Your details">
           <dl className="divide-y divide-line/70 text-sm">
